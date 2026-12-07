@@ -41,6 +41,6 @@ Configuração do Supabase, do e-mail e da Vercel: [docs/INSTALACAO.md](docs/INS
 
 1. ✅ Organizar o projeto (Vite, Git, teste de fumaça)
 2. ✅ Banco de dados próprio (Supabase), atrás de `src/plataforma.js`
-3. Login e níveis de acesso (dono, editor, colaborador) e anotações sigilosas
+3. ✅ Login por código e tela de equipe (convites, papéis, remoção)
 4. Publicação (Vercel) e app instalável no celular (PWA)
 5. Testes e ajustes finais

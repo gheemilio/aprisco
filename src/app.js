@@ -2,6 +2,7 @@
    Interface e regras do app. O acesso a banco, usuário e downloads fica em ./plataforma.js. */
 import { nid } from './util/id.js';
 import { conectar, downloadsDoClaude } from './plataforma.js';
+import { carregarEquipe, convidar, cancelarConvite, mudarPapel, removerDaEquipe } from './equipe.js';
 
 /* ===================== utilidades ===================== */
 const $ = (s, r = document) => r.querySelector(s);
@@ -775,6 +776,7 @@ ${ed ? `<form class="frm" data-form="ajustes" data-keep style="max-width:760px">
 <label class="f"><span>Passos de acompanhamento de visitantes (um por linha)</span><textarea name="acomp" rows="4">${lines(c.acomp)}</textarea></label>
 <label class="f"><span>Eixos dos ministérios (um por linha)</span><textarea name="eixos" rows="4">${lines(c.eixos)}</textarea></label>
 <footer><button class="btn pri">Salvar ajustes</button></footer></form>` : '<p class="muted">Só o dono e os editores do app alteram os ajustes.</p>'}
+${S.mode === 'supabase' && S.role.owner ? secEquipe() : ''}
 ${S.mode === 'supabase' ? `<section class="sec" style="max-width:760px"><header><h2>Sua conta</h2></header><p>Você entrou como <b>${esc(S.conta?.email || '')}</b>.</p><p style="margin-top:12px"><button class="btn" data-act="sair">Sair</button></p></section>` : ''}
 ${S.mode !== 'supabase' ? `<section class="sec" style="max-width:760px"><header><h2>Acesso e sigilo</h2></header>
 <p>O Aprisco usa os níveis de compartilhamento do Claude. Para dar acesso a alguém, abra o menu Compartilhar desta página e escolha o nível:</p>
@@ -783,6 +785,44 @@ ${S.mode !== 'supabase' ? `<section class="sec" style="max-width:760px"><header>
 <section class="sec" style="max-width:760px"><header><h2>LGPD</h2></header><p>Para a lei, a convicção religiosa é dado pessoal sensível, e uma simples lista de membros já revela essa informação. Registre o consentimento de cada pessoa no cadastro e guarde só o necessário: o Aprisco não pede CPF nem RG.</p><p style="margin-top:12px"><button class="btn sm" data-act="termo">${ic('copy')}Copiar modelo de termo de consentimento</button></p><p class="hint" style="margin-top:6px">Modelo de partida. Revise com a assessoria jurídica da Região.</p></section>
 ${ed ? `<section class="sec" style="max-width:760px"><header><h2>Dados</h2></header><div class="acts">${c.exemplo ? `<button class="btn" data-act="ex-remover">Remover dados de exemplo</button>` : `<button class="btn" data-act="ex-carregar">Carregar dados de exemplo</button>`}<button class="btn" data-act="backup">${ic('down')}Baixar cópia de segurança</button></div><p class="hint" style="margin-top:8px">A cópia de segurança (JSON) traz cadastros, frequência, grupos, ministérios, financeiro e agenda. As anotações sigilosas não entram nela.</p></section>` : ''}
 </div>`;
+}
+
+/* ===================== equipe (Supabase) ===================== */
+const PAPEL_TXT = { dono: 'Dono', editor: 'Editor', colaborador: 'Colaborador' };
+const PAPEL_DESC = { dono: 'vê e altera tudo e gerencia a equipe', editor: 'secretaria e tesouraria: tudo, inclusive financeiro e agenda pastoral', colaborador: 'líderes: pessoas, frequência, PGs, ministérios e liderança; sem financeiro e agenda pastoral' };
+const optPapel = sel => Object.keys(PAPEL_TXT).map(k => opt(k, PAPEL_TXT[k], sel)).join('');
+const nomePorEmail = em => { const e = norm(em); return [...S.pessoas.values()].find(p => p.email && norm(p.email) === e)?.nome || ''; };
+function textoConvite(email) {
+  const ig = S.cfg?.nome ? ` da ${S.cfg.nome}` : '';
+  return `Olá! Você foi convidado(a) para usar o Aprisco${ig}, o sistema de gestão da igreja.\n\n1. Acesse: ${location.origin}\n2. Digite o e-mail ${email}\n3. Você vai receber um código de acesso por e-mail (confira também o spam). É só digitar o código no Aprisco.`;
+}
+function equipeCarregar(forcar) {
+  if (!S.conta?.sb || (S.eq && !forcar) || S.eqCarregando) return;
+  S.eqCarregando = true;
+  carregarEquipe(S.conta.sb).then(d => { S.eq = d; S.eqErro = ''; }, e => { S.eqErro = e.message; })
+    .finally(() => { S.eqCarregando = false; schedule(); });
+}
+function secEquipe() {
+  if (!S.eq && !S.eqErro) { Promise.resolve().then(() => equipeCarregar()); return `<section class="sec" style="max-width:760px"><header><h2>Equipe</h2></header><p class="muted">Carregando a equipe…</p></section>`; }
+  if (S.eqErro && !S.eq) return `<section class="sec" style="max-width:760px"><header><h2>Equipe</h2></header><p class="alert">${esc(S.eqErro)}</p><p style="margin-top:8px"><button class="btn sm" data-act="eq-recarregar">Tentar de novo</button></p></section>`;
+  const { membros, convites } = S.eq;
+  const linhaM = m => { const eu = m.user_id === S.uid, nome = nomePorEmail(m.email); return `<li class="ln"><span class="row" style="cursor:default">${av(nome || m.email)}<span class="rm"><b>${esc(nome || m.email)}${eu ? ' (você)' : ''}</b><small>${esc(nome ? m.email + ' · ' : '')}desde ${fData(String(m.criado).slice(0, 10))}</small></span></span><select data-live="eq-papel" data-uid="${esc(m.user_id)}" aria-label="Papel de ${esc(nome || m.email)}" style="width:auto;flex:none">${optPapel(m.papel)}</select>${eu ? '<span class="ib" aria-hidden="true"></span>' : `<button class="ib" data-act="eq-remover" data-uid="${esc(m.user_id)}" data-email="${esc(m.email)}" aria-label="Remover ${esc(nome || m.email)} da equipe">${ic('x')}</button>`}</li>`; };
+  const linhaC = c => `<li class="ln"><span class="row" style="cursor:default">${av(c.email)}<span class="rm"><b>${esc(c.email)}</b><small>${esc(PAPEL_TXT[c.papel])} · aguardando o primeiro acesso</small></span></span><a class="ib wa" href="${esc('https://wa.me/?text=' + encodeURIComponent(textoConvite(c.email)))}" target="_blank" rel="noopener" aria-label="Enviar convite pelo WhatsApp" title="Enviar convite pelo WhatsApp">${ic('chat')}</a><button class="ib" data-act="eq-copiar" data-email="${esc(c.email)}" aria-label="Copiar mensagem de convite" title="Copiar mensagem de convite">${ic('copy')}</button><button class="ib" data-act="eq-cancelar" data-email="${esc(c.email)}" aria-label="Cancelar convite de ${esc(c.email)}">${ic('x')}</button></li>`;
+  return `<section class="sec" style="max-width:760px"><header><h2>Equipe</h2><p>quem pode entrar no Aprisco</p></header>
+<ul class="list">${membros.map(linhaM).join('')}</ul>
+${convites.length ? `<h3>Convites pendentes</h3><ul class="list">${convites.map(linhaC).join('')}</ul>` : ''}
+<p class="fs" style="margin-top:18px">Convidar alguém</p>
+<div class="nva" style="margin-top:8px"><input id="eq-email" type="email" placeholder="E-mail da pessoa" aria-label="E-mail para convidar" autocomplete="off"><select id="eq-papel" aria-label="Papel" style="flex:0 1 180px">${opt('colaborador', 'Colaborador', 'colaborador')}${opt('editor', 'Editor', '')}</select><button class="btn sm pri" data-act="eq-convidar">Convidar</button></div>
+<p class="hint" style="margin-top:6px">A pessoa entra com esse e-mail e recebe um código de acesso. Depois de convidar, envie a mensagem pelo WhatsApp com o botão ao lado do convite.</p>
+<dl class="kv" style="margin-top:14px">${Object.keys(PAPEL_TXT).map(k => `<dt>${PAPEL_TXT[k]}</dt><dd>${esc(PAPEL_DESC[k])}</dd>`).join('')}</dl>
+<p class="hint" style="margin-top:10px">As anotações sigilosas ficam só com quem escreveu: nem o dono as lê pelo app.</p></section>`;
+}
+async function eqAcao(fn, msg) {
+  let ok = true;
+  try { await fn(S.conta.sb); if (msg) toast(msg); }
+  catch (e) { ok = false; toast(e.message || 'Não foi possível concluir.', 'err'); }
+  equipeCarregar(true);
+  return ok;
 }
 
 /* ===================== estados especiais ===================== */
@@ -1083,6 +1123,14 @@ const FORM = {
 };
 
 const LIVE = {
+  async 'eq-papel'(el) {
+    const m = S.eq?.membros.find(x => x.user_id === el.dataset.uid); if (!m || m.papel === el.value) return;
+    const novo = el.value, eu = m.user_id === S.uid;
+    if (eu && novo !== 'dono' && !await confirmar('Você vai deixar de ser dono e perder o acesso à gestão da equipe. Continuar?', 'Mudar meu papel')) { el.value = m.papel; return; }
+    if (novo === 'dono' && !eu && !await confirmar(`Tornar ${m.email} dono também? Donos gerenciam a equipe e podem remover outros donos.`, 'Tornar dono')) { el.value = m.papel; return; }
+    if (!await eqAcao(sb => mudarPapel(sb, m.user_id, novo), `Papel de ${m.email}: ${PAPEL_TXT[novo]}.`)) { el.value = m.papel; return; }
+    if (eu && novo !== 'dono') location.reload();
+  },
   'pres-tipo'(el) { const f = el.form; syncWhen(f); if (!f.dataset.id && !f.dataset.dt) f.elements.data.value = dataSugerida(el.value, f.elements.grupo ? f.elements.grupo.value : ''); rebuildChk(f); dupPres(f); },
   'pres-grupo'(el) { const f = el.form; if (!f.dataset.id && !f.dataset.dt) f.elements.data.value = dataSugerida('pg', el.value); rebuildChk(f); dupPres(f); },
   'pres-data'(el) { el.form.dataset.dt = '1'; dupPres(el.form); },
@@ -1241,6 +1289,20 @@ const ACT = {
   'ex-remover': () => removerExemplo(),
   backup: () => backup(),
   sair: () => S.conta && S.conta.sair(),
+  'eq-recarregar': () => { S.eqErro = ''; equipeCarregar(true); },
+  async 'eq-convidar'() {
+    const em = ($('#eq-email')?.value || '').trim().toLowerCase(), papel = $('#eq-papel')?.value || 'colaborador';
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { toast('Digite um e-mail válido.', 'err'); return; }
+    if (S.eq?.membros.some(m => m.email === em)) { toast('Essa pessoa já faz parte da equipe. Para mudar o papel, use a lista acima.', 'err'); return; }
+    await eqAcao(sb => convidar(sb, em, papel), `Convite criado para ${em}.`);
+    const i = $('#eq-email'); if (i) i.value = '';
+  },
+  'eq-cancelar': async d => { if (await confirmar(`Cancelar o convite de ${d.email}?`, 'Cancelar convite')) await eqAcao(sb => cancelarConvite(sb, d.email), 'Convite cancelado.'); },
+  'eq-copiar': d => copiar(textoConvite(d.email)),
+  async 'eq-remover'(d) {
+    if (!await confirmar(`Remover ${d.email} da equipe? A pessoa deixa de ver os dados da igreja na hora. As anotações sigilosas dela continuam guardadas só para ela.`, 'Remover')) return;
+    await eqAcao(sb => removerDaEquipe(sb, d.uid), 'Acesso removido.');
+  },
   termo: () => copiar(termoTexto()),
   'rep-add': (d, el) => { const box = $('#rep-' + d.t); if (!box) return; box.insertAdjacentHTML('beforeend', d.t === 'culto' ? repCulto({}) : d.t === 'gab' ? repGab({}) : repConta({})); const f = el.closest('form'); if (f) f.dataset.dirty = '1'; },
   'rep-rm': (d, el) => { const f = el.closest('form'); el.closest('.rep').remove(); if (f) f.dataset.dirty = '1'; }

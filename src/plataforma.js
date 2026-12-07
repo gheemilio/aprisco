@@ -65,6 +65,8 @@ function telaLogin(sb, aviso = '') {
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const main = document.getElementById('main');
   document.body.classList.add('sem-nav');
+  let indo = false;
+  const entrou = () => { if (!indo) { indo = true; location.replace(location.pathname); } };
   const aviso_ = m => m ? `<p class="hint" role="status" style="margin-top:4px">${m}</p>` : '';
 
   const pedeEmail = (msg = '', email = '') => {
@@ -92,12 +94,12 @@ function telaLogin(sb, aviso = '') {
       const token = f.codigo.value.replace(/\D/g, ''); f.querySelector('button').disabled = true;
       const { error } = await sb.auth.verifyOtp({ email, token, type: 'email' });
       if (error) { console.warn(error); pedeCodigo(email, msgErroAuth(error)); return; }
-      location.replace(location.pathname);
+      entrou();
     };
   };
 
   pedeEmail(aviso);
-  sb.auth.onAuthStateChange(ev => { if (ev === 'SIGNED_IN') location.replace(location.pathname); });
+  sb.auth.onAuthStateChange(ev => { if (ev === 'SIGNED_IN') entrou(); });
   return new Promise(() => {});
 }
 

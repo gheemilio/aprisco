@@ -168,3 +168,17 @@ do $$ begin
     end if;
   end if;
 end $$;
+
+-- ============ proteção: a igreja nunca fica sem dono ============
+create or replace function public.garante_um_dono() returns trigger
+  language plpgsql security definer set search_path = public as $$
+begin
+  if old.papel = 'dono' and (tg_op = 'DELETE' or new.papel <> 'dono')
+     and not exists (select 1 from equipe where papel = 'dono' and user_id <> old.user_id) then
+    raise exception 'O Aprisco precisa ter pelo menos um dono.' using errcode = 'P0001', hint = 'ultimo_dono';
+  end if;
+  return coalesce(new, old);
+end $$;
+drop trigger if exists equipe_garante_dono on public.equipe;
+create trigger equipe_garante_dono before update or delete on public.equipe
+  for each row execute function public.garante_um_dono();

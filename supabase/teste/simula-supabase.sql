@@ -1,5 +1,6 @@
 -- Imita o mínimo do Supabase num PostgreSQL comum, para testar esquema.sql localmente.
-create role anon nologin; create role authenticated nologin;
+do $$ begin create role anon nologin; exception when duplicate_object then null; end $$;
+do $$ begin create role authenticated nologin; exception when duplicate_object then null; end $$;
 create schema auth;
 create table auth.users (id uuid primary key, email text);
 create function auth.jwt() returns jsonb language sql stable as
