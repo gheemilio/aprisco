@@ -35,6 +35,8 @@ Configuração do Supabase, do e-mail e da Vercel: [docs/INSTALACAO.md](docs/INS
 | `supabase/esquema.sql` | Tabelas e regras de acesso (colar no SQL Editor) |
 | `src/dados/local.js` | Banco local no navegador, com a mesma interface do banco na nuvem |
 | `src/util/id.js` | Geração de identificadores |
+| `public/` | Manifesto, service worker (`sw.js`) e ícones do app instalável |
+| `scripts/icones.mjs` | Gera os ícones a partir do desenho (porta em arco) |
 | `tests/fumaca.e2e.mjs` | Abre o app, carrega exemplos e percorre todas as telas |
 
 ## Plano de migração
@@ -42,5 +44,5 @@ Configuração do Supabase, do e-mail e da Vercel: [docs/INSTALACAO.md](docs/INS
 1. ✅ Organizar o projeto (Vite, Git, teste de fumaça)
 2. ✅ Banco de dados próprio (Supabase), atrás de `src/plataforma.js`
 3. ✅ Login por código e tela de equipe (convites, papéis, remoção)
-4. Publicação (Vercel) e app instalável no celular (PWA)
+4. ✅ Publicação (Vercel) e app instalável no celular (PWA)
 5. Testes e ajustes finais

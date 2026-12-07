@@ -2,6 +2,7 @@
    Interface e regras do app. O acesso a banco, usuário e downloads fica em ./plataforma.js. */
 import { nid } from './util/id.js';
 import { conectar, downloadsDoClaude } from './plataforma.js';
+import { iniciarPWA, aoMudarInstalacao, instalado, podeInstalarDireto, instalarAgora, ehIPhone, ehCelular, corDoTopo } from './instalar.js';
 import { carregarEquipe, convidar, cancelarConvite, mudarPapel, removerDaEquipe } from './equipe.js';
 
 /* ===================== utilidades ===================== */
@@ -777,6 +778,7 @@ ${ed ? `<form class="frm" data-form="ajustes" data-keep style="max-width:760px">
 <label class="f"><span>Eixos dos ministérios (um por linha)</span><textarea name="eixos" rows="4">${lines(c.eixos)}</textarea></label>
 <footer><button class="btn pri">Salvar ajustes</button></footer></form>` : '<p class="muted">Só o dono e os editores do app alteram os ajustes.</p>'}
 ${S.mode === 'supabase' && S.role.owner ? secEquipe() : ''}
+${secInstalar()}
 ${S.mode === 'supabase' ? `<section class="sec" style="max-width:760px"><header><h2>Sua conta</h2></header><p>Você entrou como <b>${esc(S.conta?.email || '')}</b>.</p><p style="margin-top:12px"><button class="btn" data-act="sair">Sair</button></p></section>` : ''}
 ${S.mode !== 'supabase' ? `<section class="sec" style="max-width:760px"><header><h2>Acesso e sigilo</h2></header>
 <p>O Aprisco usa os níveis de compartilhamento do Claude. Para dar acesso a alguém, abra o menu Compartilhar desta página e escolha o nível:</p>
@@ -785,6 +787,19 @@ ${S.mode !== 'supabase' ? `<section class="sec" style="max-width:760px"><header>
 <section class="sec" style="max-width:760px"><header><h2>LGPD</h2></header><p>Para a lei, a convicção religiosa é dado pessoal sensível, e uma simples lista de membros já revela essa informação. Registre o consentimento de cada pessoa no cadastro e guarde só o necessário: o Aprisco não pede CPF nem RG.</p><p style="margin-top:12px"><button class="btn sm" data-act="termo">${ic('copy')}Copiar modelo de termo de consentimento</button></p><p class="hint" style="margin-top:6px">Modelo de partida. Revise com a assessoria jurídica da Região.</p></section>
 ${ed ? `<section class="sec" style="max-width:760px"><header><h2>Dados</h2></header><div class="acts">${c.exemplo ? `<button class="btn" data-act="ex-remover">Remover dados de exemplo</button>` : `<button class="btn" data-act="ex-carregar">Carregar dados de exemplo</button>`}<button class="btn" data-act="backup">${ic('down')}Baixar cópia de segurança</button></div><p class="hint" style="margin-top:8px">A cópia de segurança (JSON) traz cadastros, frequência, grupos, ministérios, financeiro e agenda. As anotações sigilosas não entram nela.</p></section>` : ''}
 </div>`;
+}
+
+/* ===================== instalar no celular ===================== */
+const ocultouInstalar = () => { try { return localStorage.getItem('aprisco.instalar.oculto') === '1'; } catch (e) { return false; } };
+const comoInstalarHTML = () => ehIPhone()
+  ? '<ol style="margin:0;padding-left:20px;display:grid;gap:8px"><li>Abra o Aprisco no <b>Safari</b>.</li><li>Toque no botão <b>Compartilhar</b> (o quadrado com a seta para cima).</li><li>Escolha <b>Adicionar à Tela de Início</b> e toque em <b>Adicionar</b>.</li></ol>'
+  : '<ol style="margin:0;padding-left:20px;display:grid;gap:8px"><li>Abra o Aprisco no <b>Chrome</b>.</li><li>Toque no menu <b>⋮</b> (canto superior direito).</li><li>Escolha <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.</li></ol>';
+function secInstalar() {
+  if (S.mode === 'cloud') return '';
+  const corpo = instalado() ? '<p>O Aprisco já está instalado neste aparelho.</p>'
+    : podeInstalarDireto() ? '<p>Instale o Aprisco para abrir como um aplicativo, com ícone na tela inicial.</p><p style="margin-top:12px"><button class="btn pri" data-act="instalar">Instalar o Aprisco</button></p>'
+    : `<p style="margin-bottom:10px">Para abrir o Aprisco como um aplicativo, com ícone na tela inicial:</p>${comoInstalarHTML()}`;
+  return `<section class="sec" style="max-width:760px"><header><h2>Instalar no celular</h2></header>${corpo}<p class="hint" style="margin-top:10px">No aplicativo instalado, entre de novo com o seu e-mail e o código: ele guarda a sessão separada do navegador.</p></section>`;
 }
 
 /* ===================== equipe (Supabase) ===================== */
@@ -1289,6 +1304,11 @@ const ACT = {
   'ex-remover': () => removerExemplo(),
   backup: () => backup(),
   sair: () => S.conta && S.conta.sair(),
+  async instalar() {
+    if (podeInstalarDireto()) { if (await instalarAgora()) toast('Aprisco instalado. Procure o ícone na tela inicial.'); return; }
+    openSheet({ title: () => 'Instalar o Aprisco', render: () => `${comoInstalarHTML()}<p class="hint" style="margin-top:14px">Depois de instalado, abra pelo ícone e entre com o seu e-mail e o código.</p>` });
+  },
+  'instalar-ocultar': () => { try { localStorage.setItem('aprisco.instalar.oculto', '1'); } catch (e) { /* ok */ } schedule(); },
   'eq-recarregar': () => { S.eqErro = ''; equipeCarregar(true); },
   async 'eq-convidar'() {
     const em = ($('#eq-email')?.value || '').trim().toLowerCase(), papel = $('#eq-papel')?.value || 'colaborador';
@@ -1505,6 +1525,8 @@ function renderChrome() {
   setHTML($('#season'), `${marcaSVG(L)}<div><b>${esc(L.nome)}</b><small>Ano ${L.ano} do lecionário</small></div>`);
   setHTML($('#t-marca'), marcaSVG(L));
   const bn = [];
+  if (navigator.onLine === false) bn.push('<div class="banner warn">Sem conexão com a internet. Você pode consultar o que já está na tela, mas as alterações não serão salvas até a conexão voltar.</div>');
+  if (S.mode === 'supabase' && ehCelular() && !instalado() && !ocultouInstalar()) bn.push(`<div class="banner">Instale o Aprisco na tela inicial do celular para abrir como um aplicativo. <button class="btn sm" data-act="instalar">Instalar</button><button class="btn sm ghost" data-act="instalar-ocultar">Agora não</button></div>`);
   if (S.mode === 'local') bn.push('<div class="banner">Modo local: os dados ficam só neste navegador.</div>');
   if (S.lost) bn.push('<div class="banner warn">Os dados não estão disponíveis no momento.</div>');
   else if (S.stale) bn.push('<div class="banner warn">Ainda não foi possível carregar todos os dados. O que aparece pode estar desatualizado.</div>');
@@ -1588,6 +1610,9 @@ async function boot() {
   const c = CORES[S.lit.cor], ld = !!(window.CSS && CSS.supports && CSS.supports('color', 'light-dark(#000, #fff)')), st = document.documentElement.style;
   st.setProperty('--ac', ld ? `light-dark(${c.ac[0]}, ${c.ac[1]})` : c.ac[0]);
   st.setProperty('--field', ld ? `light-dark(${c.field[0]}, ${c.field[1]})` : c.field[0]);
+  corDoTopo(c.field[0]);
+  iniciarPWA(); aoMudarInstalacao(schedule);
+  addEventListener('online', schedule); addEventListener('offline', schedule);
   ligar(); render();
   const cx = await conectar();
   S.conta = cx.conta || null;

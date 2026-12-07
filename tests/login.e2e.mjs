@@ -105,6 +105,7 @@ try {
   await page.getByRole('button', { name: 'Começar do zero' }).click();
   await page.getByText('Tudo pronto').waitFor();
   assert.equal(S.docs.get('config/igreja')?.nome, 'Igreja Metodista de Teste'); ok('configuração gravada no banco');
+  await page.screenshot({ path: 'tests/banner-instalar.png' });
 
   // cadastra uma pessoa e registra presença (usa mescla por mês)
   await page.goto(URL + '#pessoas');
