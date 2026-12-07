@@ -9,7 +9,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "node --test tests/*.test.mjs && npm run build && npm run e2e",
-    "e2e": "node tests/fumaca.e2e.mjs",
+    "e2e": "node tests/fumaca.e2e.mjs && node tests/login.e2e.mjs",
     "test:banco": "supabase/teste/rodar.sh"
   },
   "devDependencies": {
