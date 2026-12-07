@@ -20,6 +20,8 @@ abra com `?local` no endereço: os dados ficam só no navegador.
 Testes: `npm test` (adaptador + todas as telas no navegador) e `npm run test:banco`
 (regras de acesso do `supabase/esquema.sql` num PostgreSQL local na porta 5499).
 
+Configuração do Supabase, do e-mail e da Vercel: [docs/INSTALACAO.md](docs/INSTALACAO.md).
+
 ## Organização
 
 | Caminho | O que é |
