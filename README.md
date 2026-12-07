@@ -14,8 +14,11 @@ npm run dev        # abre em http://localhost:5173
 npm test           # gera o build e roda o teste de fumaça no navegador
 ```
 
-Fora do Claude, e enquanto a etapa 2 não estiver pronta, o app roda em **modo local**:
-os dados ficam só no navegador (localStorage).
+Fora do Claude, o app usa o **Supabase** (login por link no e-mail). Para testar sem login,
+abra com `?local` no endereço: os dados ficam só no navegador.
+
+Testes: `npm test` (adaptador + todas as telas no navegador) e `npm run test:banco`
+(regras de acesso do `supabase/esquema.sql` num PostgreSQL local na porta 5499).
 
 ## Organização
 
@@ -25,6 +28,9 @@ os dados ficam só no navegador (localStorage).
 | `src/styles.css` | Visual |
 | `src/app.js` | Telas, formulários e regras (rol, frequência, PGs, financeiro…) |
 | `src/plataforma.js` | **Único ponto** que fala com banco, usuário e downloads |
+| `src/dados/supabase.js` | Banco no Supabase, com a mesma interface |
+| `src/config.js` | Endereço do Supabase e chave pública |
+| `supabase/esquema.sql` | Tabelas e regras de acesso (colar no SQL Editor) |
 | `src/dados/local.js` | Banco local no navegador, com a mesma interface do banco na nuvem |
 | `src/util/id.js` | Geração de identificadores |
 | `tests/fumaca.e2e.mjs` | Abre o app, carrega exemplos e percorre todas as telas |
@@ -32,7 +38,7 @@ os dados ficam só no navegador (localStorage).
 ## Plano de migração
 
 1. ✅ Organizar o projeto (Vite, Git, teste de fumaça)
-2. Banco de dados próprio (Supabase), atrás de `src/plataforma.js`
+2. ✅ Banco de dados próprio (Supabase), atrás de `src/plataforma.js`
 3. Login e níveis de acesso (dono, editor, colaborador) e anotações sigilosas
 4. Publicação (Vercel) e app instalável no celular (PWA)
 5. Testes e ajustes finais

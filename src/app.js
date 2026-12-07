@@ -758,7 +758,7 @@ function repGab(g = {}) { return `<div class="rep" data-rep="gab"><select class=
 function repConta(k = {}) { return `<div class="rep" data-rep="conta" data-id="${esc(k.id || '')}"><input class="r-nome" value="${esc(k.nome || '')}" placeholder="Nome da conta" aria-label="Conta"><input class="r-ini" inputmode="decimal" value="${k.ini ? esc(String(k.ini).replace('.', ',')) : ''}" placeholder="Saldo de abertura" aria-label="Saldo de abertura"><span></span><button type="button" class="ib" data-act="rep-rm" aria-label="Remover">${ic('x')}</button></div>`; }
 function vAjustes() {
   const c = S.cfg, ed = canA();
-  const nivel = S.mode === 'local' ? 'modo local (fora do Claude)' : S.role.owner ? 'dono do app' : S.role.admin ? 'editor' : S.role.write ? 'colaborador' : S.role.write === false ? 'somente leitura' : 'não informado';
+  const nivel = S.mode === 'local' ? 'modo local (dados só neste navegador)' : S.role.owner ? 'dono do app' : S.role.admin ? 'editor' : S.role.write ? 'colaborador' : S.role.write === false ? 'somente leitura' : 'não informado';
   const lines = a => esc(a.join('\n'));
   return `<div class="pg"><header class="ph"><div><h1>Ajustes</h1><p class="sub">Seu nível de acesso: ${esc(nivel)}</p></div></header>
 ${ed ? `<form class="frm" data-form="ajustes" data-keep style="max-width:760px">
@@ -775,10 +775,11 @@ ${ed ? `<form class="frm" data-form="ajustes" data-keep style="max-width:760px">
 <label class="f"><span>Passos de acompanhamento de visitantes (um por linha)</span><textarea name="acomp" rows="4">${lines(c.acomp)}</textarea></label>
 <label class="f"><span>Eixos dos ministérios (um por linha)</span><textarea name="eixos" rows="4">${lines(c.eixos)}</textarea></label>
 <footer><button class="btn pri">Salvar ajustes</button></footer></form>` : '<p class="muted">Só o dono e os editores do app alteram os ajustes.</p>'}
-<section class="sec" style="max-width:760px"><header><h2>Acesso e sigilo</h2></header>
+${S.mode === 'supabase' ? `<section class="sec" style="max-width:760px"><header><h2>Sua conta</h2></header><p>Você entrou como <b>${esc(S.conta?.email || '')}</b>.</p><p style="margin-top:12px"><button class="btn" data-act="sair">Sair</button></p></section>` : ''}
+${S.mode !== 'supabase' ? `<section class="sec" style="max-width:760px"><header><h2>Acesso e sigilo</h2></header>
 <p>O Aprisco usa os níveis de compartilhamento do Claude. Para dar acesso a alguém, abra o menu Compartilhar desta página e escolha o nível:</p>
 <dl class="kv" style="margin-top:12px"><dt>Dono</dt><dd>Vê e altera tudo. É quem define os ajustes.</dd><dt>Editor</dt><dd>Para secretaria e tesouraria: vê e altera tudo, inclusive financeiro e agenda pastoral.</dd><dt>Colaborador</dt><dd>Para líderes de PG e de ministérios: pessoas, frequência, PGs, ministérios e liderança. Não vê o financeiro nem a agenda pastoral.</dd><dt>Leitor</dt><dd>Não vê os dados da igreja.</dd></dl>
-<p style="margin-top:12px">As anotações sigilosas (de atendimentos e de pessoas) ficam no espaço privado de quem escreveu: nem o dono nem os editores as leem pelo app. Quem é editor poderia, em tese, publicar uma versão diferente do app; por isso, convide como editor só quem é de confiança. Os horários marcados como reservados aparecem para a equipe só como "ocupado".</p></section>
+<p style="margin-top:12px">As anotações sigilosas (de atendimentos e de pessoas) ficam no espaço privado de quem escreveu: nem o dono nem os editores as leem pelo app. Quem é editor poderia, em tese, publicar uma versão diferente do app; por isso, convide como editor só quem é de confiança. Os horários marcados como reservados aparecem para a equipe só como "ocupado".</p></section>` : ''}
 <section class="sec" style="max-width:760px"><header><h2>LGPD</h2></header><p>Para a lei, a convicção religiosa é dado pessoal sensível, e uma simples lista de membros já revela essa informação. Registre o consentimento de cada pessoa no cadastro e guarde só o necessário: o Aprisco não pede CPF nem RG.</p><p style="margin-top:12px"><button class="btn sm" data-act="termo">${ic('copy')}Copiar modelo de termo de consentimento</button></p><p class="hint" style="margin-top:6px">Modelo de partida. Revise com a assessoria jurídica da Região.</p></section>
 ${ed ? `<section class="sec" style="max-width:760px"><header><h2>Dados</h2></header><div class="acts">${c.exemplo ? `<button class="btn" data-act="ex-remover">Remover dados de exemplo</button>` : `<button class="btn" data-act="ex-carregar">Carregar dados de exemplo</button>`}<button class="btn" data-act="backup">${ic('down')}Baixar cópia de segurança</button></div><p class="hint" style="margin-top:8px">A cópia de segurança (JSON) traz cadastros, frequência, grupos, ministérios, financeiro e agenda. As anotações sigilosas não entram nela.</p></section>` : ''}
 </div>`;
@@ -794,7 +795,7 @@ function vOnb() {
 <p class="hint">Os exemplos são fictícios, ficam marcados e saem com um toque em Ajustes.</p></form></div>`;
 }
 const vCarregando = () => '<div class="pg"><p class="muted">Carregando os dados da igreja…</p></div>';
-const vSemDados = () => `<div class="onb"><h1>Não foi possível abrir os dados</h1><p class="lead">Entre na sua conta do Claude para usar o Aprisco. Se você recebeu este link de alguém, peça acesso de colaborador ou editor.</p></div>`;
+const vSemDados = () => S.conta ? `<div class="onb"><h1>${S.motivo === 'erro' ? 'Não foi possível abrir os dados agora' : 'Sua conta ainda não tem acesso'}</h1><p class="lead">${S.motivo === 'erro' ? 'Verifique a conexão e recarregue a página.' : `Você entrou como <b>${esc(S.conta.email)}</b>, mas este e-mail não foi convidado. Peça ao pastor ou a quem administra o Aprisco para convidar este e-mail.`}</p><div class="acts"><button class="btn" data-act="sair">Sair e entrar com outro e-mail</button></div></div>` : `<div class="onb"><h1>Não foi possível abrir os dados</h1><p class="lead">Entre na sua conta do Claude para usar o Aprisco. Se você recebeu este link de alguém, peça acesso de colaborador ou editor.</p></div>`;
 const semAcesso = () => `<div class="pg"><h1>Área restrita</h1><p class="sub">Esta parte é só para o dono e os editores do app.</p></div>`;
 
 /* ===================== formulários ===================== */
@@ -1239,6 +1240,7 @@ const ACT = {
   'ex-carregar': () => carregarExemplo(true),
   'ex-remover': () => removerExemplo(),
   backup: () => backup(),
+  sair: () => S.conta && S.conta.sair(),
   termo: () => copiar(termoTexto()),
   'rep-add': (d, el) => { const box = $('#rep-' + d.t); if (!box) return; box.insertAdjacentHTML('beforeend', d.t === 'culto' ? repCulto({}) : d.t === 'gab' ? repGab({}) : repConta({})); const f = el.closest('form'); if (f) f.dataset.dirty = '1'; },
   'rep-rm': (d, el) => { const f = el.closest('form'); el.closest('.rep').remove(); if (f) f.dataset.dirty = '1'; }
@@ -1441,7 +1443,7 @@ function renderChrome() {
   setHTML($('#season'), `${marcaSVG(L)}<div><b>${esc(L.nome)}</b><small>Ano ${L.ano} do lecionário</small></div>`);
   setHTML($('#t-marca'), marcaSVG(L));
   const bn = [];
-  if (S.mode === 'local') bn.push('<div class="banner">Modo local: este arquivo foi aberto fora do Claude, e os dados ficam só neste navegador.</div>');
+  if (S.mode === 'local') bn.push('<div class="banner">Modo local: os dados ficam só neste navegador.</div>');
   if (S.lost) bn.push('<div class="banner warn">Os dados não estão disponíveis no momento.</div>');
   else if (S.stale) bn.push('<div class="banner warn">Ainda não foi possível carregar todos os dados. O que aparece pode estar desatualizado.</div>');
   if (S.cfg?.exemplo && canA()) bn.push(`<div class="banner">Você está vendo dados de exemplo, todos fictícios. <button class="btn sm" data-act="ex-remover">Remover exemplos</button></div>`);
@@ -1526,7 +1528,8 @@ async function boot() {
   st.setProperty('--field', ld ? `light-dark(${c.field[0]}, ${c.field[1]})` : c.field[0]);
   ligar(); render();
   const cx = await conectar();
-  if (cx.mode === 'noaccess') { S.mode = 'noaccess'; render(true); return; }
+  S.conta = cx.conta || null;
+  if (cx.mode === 'noaccess') { S.mode = 'noaccess'; S.motivo = cx.motivo || ''; render(true); return; }
   DB = cx.db; S.mode = cx.mode; S.uid = cx.uid; S.role = cx.role;
   observar(); render(true);
 }

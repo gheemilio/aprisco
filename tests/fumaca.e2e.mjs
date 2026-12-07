@@ -5,11 +5,11 @@ import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 import assert from 'node:assert/strict';
 
-const PORTA = 4173, URL = `http://localhost:${PORTA}/`;
+const PORTA = 4173, BASE = `http://localhost:${PORTA}/`, URL = BASE + '?local';
 const srv = spawn('npx', ['vite', 'preview', '--port', String(PORTA), '--strictPort'], { stdio: 'ignore' });
 const fim = code => { srv.kill(); process.exit(code); };
 try {
-  for (let i = 0; i < 50; i++) { try { await fetch(URL); break; } catch { await new Promise(r => setTimeout(r, 200)); } }
+  for (let i = 0; i < 50; i++) { try { await fetch(BASE); break; } catch { await new Promise(r => setTimeout(r, 200)); } }
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   const erros = [];
